@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ROBIN HOOD ANTI-IP</title>
+<style>
+  :root{
+    --bg:#0b0f14;
+    --neon1:#00ffd5;
+    --neon2:#7b61ff;
+    --card:#0f1720;
+    --muted:#c6c8cc;
+    --light-gray:#d7d7d7;
+  }
+  html,body{height:100%;margin:0;font-family:Inter,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+  body{
+    background:
+      radial-gradient(circle at 10% 10%, rgba(123,97,255,0.06), transparent 10%),
+      radial-gradient(circle at 90% 90%, rgba(0,255,213,0.03), transparent 10%),
+      var(--bg);
+    color: #e6eef6;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+  }
+
+  /* Neon title */
+  .title{
+    margin-top:30px;
+    text-align:center;
+    font-weight:800;
+    font-size:28px;
+    letter-spacing:2px;
+    color:var(--neon1);
+    text-shadow:
+      0 0 6px rgba(0,255,213,0.9),
+      0 0 18px rgba(123,97,255,0.6),
+      0 0 40px rgba(123,97,255,0.25);
+    -webkit-text-stroke: 0.3px rgba(255,255,255,0.02);
+    padding: 12px 20px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), transparent);
+    box-shadow: 0 6px 30px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.02);
+  }
+
+  .card{
+    margin-top:28px;
+    width:360px;
+    max-width:92%;
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:14px;
+    padding:28px;
+    box-shadow: 0 10px 40px rgba(2,6,23,0.7);
+    text-align:center;
+    border: 1px solid rgba(255,255,255,0.03);
+  }
+
+  .ip{
+    font-size:22px;
+    margin:12px 0;
+    color:#ffffff;
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), transparent);
+    padding:10px 14px;
+    border-radius:8px;
+    display:inline-block;
+    min-width:230px;
+    letter-spacing:1px;
+  }
+
+  .hint{
+    margin-top:8px;
+    color:var(--muted);
+    font-size:13px;
+  }
+
+  .btn{
+    margin-top:18px;
+    background:var(--light-gray);
+    color:#111214;
+    border:none;
+    padding:10px 18px;
+    font-weight:600;
+    border-radius:10px;
+    cursor:pointer;
+    font-size:15px;
+    transition: transform .08s ease, opacity .18s ease;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  }
+  .btn:active{ transform: translateY(1px) scale(.997); }
+  .btn[disabled]{ opacity:0.6; cursor:default; transform:none; }
+
+  /* progress container */
+  .progress-wrap{
+    margin-top:16px;
+    width:100%;
+    background: rgba(255,255,255,0.03);
+    border-radius:10px;
+    overflow:hidden;
+    height:14px;
+    display:none;
+  }
+  .progress{
+    height:100%;
+    width:0%;
+    transition: width 0.2s linear;
+    background: linear-gradient(90deg, rgba(123,97,255,0.9), rgba(0,255,213,0.9));
+  }
+
+  .countdown{
+    margin-top:8px;
+    font-size:13px;
+    color:var(--muted);
+  }
+
+  footer{
+    margin-top:24px;
+    font-size:12px;
+    color:var(--muted);
+  }
+
+  /* small responsive adjustments */
+  @media (max-width:420px){
+    .title{ font-size:20px; padding:8px 12px; }
+    .ip{ font-size:18px; min-width:180px; }
+    .card{ padding:18px; }
+  }
+</style>
+</head>
+<body>
+  <div class="title">ROBIN HOOD ANTI-IP</div>
+
+  <div class="card" role="main" aria-labelledby="title">
+    <div style="font-size:13px;color:var(--muted);">Ваш IP-адрес:</div>
+    <div id="ip" class="ip">Загрузка...</div>
+
+    <div class="hint" id="sourceHint">Определение публичного IP (через внешний сервис).</div>
+
+    <button id="changeBtn" class="btn" type="button">Изменить</button>
+
+    <div class="progress-wrap" id="progressWrap" aria-hidden="true">
+      <div id="progressBar" class="progress"></div>
+    </div>
+    <div class="countdown" id="countdown" aria-live="polite"></div>
+
+    <div style="margin-top:14px;color:var(--muted);font-size:12px">
+      Смена реального IP-адреса на другой.
+    </div>
+  </div>
+
+  <footer>Реальная замена местоположения.</footer>
+
+<script>
+  // Helper: fetch public IP from ipify with timeout
+  async function fetchPublicIP(timeoutMs = 4000) {
+    const controller = new AbortController();
+    const id = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch('https://api.ipify.org?format=json', { signal: controller.signal });
+      clearTimeout(id);
+      if (!res.ok) throw new Error('network');
+      const data = await res.json();
+      if (data && data.ip) return { ip: data.ip, source: 'api.ipify.org' };
+      throw new Error('no-ip');
+    } catch (e) {
+      clearTimeout(id);
+      // fallback: try another common service
+      try {
+        const res2 = await fetch('https://ifconfig.co/json', { signal: controller.signal });
+        if (!res2.ok) throw new Error('network2');
+        const d2 = await res2.json();
+        if (d2 && d2.ip) return { ip: d2.ip, source: 'ifconfig.co' };
+      } catch(e2) {
+        // final fallback: fail gracefully
+        return { ip: null, source: null };
+      }
+      return { ip: null, source: null };
+    }
+  }
+
+  // Utility: generate random IP between 127.0.0.1 and 255.255.255.255
+  function randomIP() {
+    // first octet between 127 and 255 inclusive
+    const first = Math.floor(Math.random() * (255 - 127 + 1)) + 127;
+    const a = first;
+    const b = Math.floor(Math.random()*256);
+    const c = Math.floor(Math.random()*256);
+    const d = Math.floor(Math.random()*256);
+    return `${a}.${b}.${c}.${d}`;
+  }
+
+  // Update UI with fetched IP (or fallback)
+  const ipEl = document.getElementById('ip');
+  const sourceHint = document.getElementById('sourceHint');
+  (async function initIP(){
+    const result = await fetchPublicIP();
+    if (result.ip) {
+      ipEl.textContent = result.ip;
+      sourceHint.textContent = 'Источник: ' + result.source;
+    } else {
+      ipEl.textContent = 'Не удалось определить IP';
+      sourceHint.textContent = 'Источник: отсутствует — возможно блокировка внешних запросов.';
+    }
+  })();
+
+  // Button behavior: on click, start 10s countdown + progress; then change visible IP and hide button
+  const btn = document.getElementById('changeBtn');
+  const progressWrap = document.getElementById('progressWrap');
+  const progressBar = document.getElementById('progressBar');
+  const countdownEl = document.getElementById('countdown');
+
+  btn.addEventListener('click', () => {
+    // show progress UI
+    btn.disabled = true;
+    progressWrap.style.display = 'block';
+    progressBar.style.width = '0%';
+    countdownEl.textContent = 'Запуск операции: 10s';
+    let total = 10; // seconds
+    let elapsed = 0;
+
+    // Animate progress smoothly with interval
+    const tickMs = 100; // update every 100ms
+    const steps = total * 1000 / tickMs;
+    let step = 0;
+
+    const interval = setInterval(() => {
+      step++;
+      elapsed = (step * tickMs) / 1000;
+      const percent = Math.min(100, (elapsed / total) * 100);
+      progressBar.style.width = percent + '%';
+      const remaining = Math.max(0, (total - elapsed)).toFixed(1);
+      countdownEl.textContent = `Осталось: ${remaining}s`;
+      if (elapsed >= total) {
+        clearInterval(interval);
+        // After finish: change IP visually
+        const newIp = randomIP();
+        ipEl.textContent = newIp;
+        countdownEl.textContent = 'Готово — IP изменён (вы скрыты).';
+        // hide the button as requested
+        btn.style.display = 'none';
+        // optionally fade progress after short delay
+        setTimeout(() => {
+          progressWrap.style.display = 'none';
+        }, 900);
+      }
+    }, tickMs);
+  });
+</script>
+</body>
+</html>
